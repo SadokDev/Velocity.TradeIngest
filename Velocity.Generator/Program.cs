@@ -1,5 +1,4 @@
 ﻿using System.Buffers;
-using System.Buffers.Text;
 using System.Diagnostics;
 using Velocity.Core.Models;
 
@@ -8,82 +7,63 @@ const string FileName = "market_data.csv";
 const long TargetSizeInBytes = 1_500_000_000; // ~1.5 GB
 const int BufferSize = 1024 * 1024;           // 1MB Buffer (L2 cache friendly)
 
-Console.WriteLine("=== Velocity Market Data Generator ===");
-Console.WriteLine($"Target: {TargetSizeInBytes / 1024 / 1024} MB");
+Console.WriteLine("=== Velocity High-Speed Generator (V2) ===");
+Console.WriteLine($"Target size: {TargetSizeInBytes / 1024 / 1024} MB");
+
+// --- INITIALIZATION ---
+// Initial state for Xorshift64 fast random
+ulong state = (ulong)DateTime.UtcNow.Ticks;
+// Initial timestamp to increment manually (prevents 30M+ syscalls)
+long currentTicks = DateTime.UtcNow.Ticks; 
 
 Stopwatch sw = Stopwatch.StartNew();
-long totalBytesWritten = 0;
-long rowCount = 0;
 
-// Fast Random for simulation purposes
-Random rng = new Random();
+// Using a 64KB internal buffer for FileStream + SequentialScan hint
+using var fs = new FileStream(FileName, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024, FileOptions.SequentialScan);
 
-// --- WRITE STREAM ---
-// FileOptions.SequentialScan optimizes sequential I/O for SSDs
-using var fs = new FileStream(FileName, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.SequentialScan);
-
-// Rent a buffer from the pool to avoid repeated allocations
+// Rent memory from the pool to avoid GC overhead
 byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
 int offset = 0;
+long totalBytesWritten = 0;
+long rowCount = 0;
 
 try
 {
     while (totalBytesWritten < TargetSizeInBytes)
     {
-        // 1. Simulate financial data (TradeSignal)
-        long ts = DateTime.UtcNow.Ticks;
-        int instId = rng.Next(1000, 9999);
-        byte side = (byte)rng.Next(0, 2); // 0 = Buy, 1 = Sell
-        long price = rng.Next(10000, 50000);
-        int qty = rng.Next(1, 1000);
-        ushort flags = 0x1;
-        uint checksum = (uint)(ts % 1000);
+        // 1. Xorshift64: Ultra-fast pseudo-random generation (No locks, no overhead)
+        state ^= state << 13; 
+        state ^= state >> 7; 
+        state ^= state << 17;
+        
+        // 2. Simulate time advancing (1 tick = 100ns)
+        currentTicks++; 
 
-        // 2. Buffer space check (256 bytes margin)
-        if (offset > BufferSize - 256)
+        // 3. Create the struct on the stack
+        var signal = new TradeSignal(
+            ts: currentTicks,
+            id: (int)(state % 5000),
+            side: (byte)(state % 2),
+            price: (long)(state % 100000),
+            qty: (int)(state % 1000),
+            flags: 0x1,
+            ck: (uint)(state % 999)
+        );
+
+        // 4. Buffer safety check (TradeSignal max size is approx 128 bytes)
+        if (offset > BufferSize - 128)
         {
             fs.Write(buffer, 0, offset);
             totalBytesWritten += offset;
             offset = 0;
         }
 
-        // 3. UTF-8 Byte Forging (Zero-Allocation)
-        Span<byte> span = buffer.AsSpan(offset);
-        int written = 0;
-
-        // Col 1: Timestamp
-        Utf8Formatter.TryFormat(ts, span.Slice(written), out int b); written += b;
-        span[written++] = (byte)',';
-
-        // Col 2: InstrumentID
-        Utf8Formatter.TryFormat(instId, span.Slice(written), out b); written += b;
-        span[written++] = (byte)',';
-
-        // Col 3: Side
-        Utf8Formatter.TryFormat(side, span.Slice(written), out b); written += b;
-        span[written++] = (byte)',';
-
-        // Col 4: Price
-        Utf8Formatter.TryFormat(price, span.Slice(written), out b); written += b;
-        span[written++] = (byte)',';
-
-        // Col 5: Quantity
-        Utf8Formatter.TryFormat(qty, span.Slice(written), out b); written += b;
-        span[written++] = (byte)',';
-
-        // Col 6: Flags
-        Utf8Formatter.TryFormat(flags, span.Slice(written), out b); written += b;
-        span[written++] = (byte)',';
-
-        // Col 7: Checksum + Newline
-        Utf8Formatter.TryFormat(checksum, span.Slice(written), out b); written += b;
-        span[written++] = (byte)'\n';
-
-        offset += written;
+        // 5. Direct Byte Forging (Zero-allocation)
+        offset += signal.WriteToUtf8(buffer.AsSpan(offset));
         rowCount++;
     }
 
-    // Final Flush for remaining buffer data
+    // Final flush for the remaining data in buffer
     if (offset > 0)
     {
         fs.Write(buffer, 0, offset);
@@ -92,12 +72,18 @@ try
 }
 finally
 {
-    // Always return memory to the pool
+    // Always return the rented buffer to the pool
     ArrayPool<byte>.Shared.Return(buffer);
 }
 
 sw.Stop();
-Console.WriteLine($"--- Generation Complete ---");
+
+// --- RESULTS ---
+double seconds = sw.Elapsed.TotalSeconds;
+double throughput = (totalBytesWritten / 1024.0 / 1024.0) / seconds;
+
+Console.WriteLine("-------------------------------------------");
 Console.WriteLine($"Rows generated : {rowCount:N0}");
-Console.WriteLine($"Elapsed time   : {sw.Elapsed.TotalSeconds:F2} seconds");
-Console.WriteLine($"Throughput     : {(totalBytesWritten / 1024 / 1024 / sw.Elapsed.TotalSeconds):F2} MB/s");
+Console.WriteLine($"Elapsed time   : {seconds:F2} seconds");
+Console.WriteLine($"Throughput     : {throughput:F2} MB/s");
+Console.WriteLine("-------------------------------------------");
