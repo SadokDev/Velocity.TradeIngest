@@ -3,7 +3,9 @@ using System.Diagnostics;
 using Velocity.Core.Models;
 
 // --- CONFIGURATION ---
-const string FileName = "market_data.csv";
+//const string FileName = "market_data.csv";
+// In Velocity.Generator/Program.cs
+const string FileName = "../../../../../market_data.csv";
 const long TargetSizeInBytes = 1_500_000_000; // ~1.5 GB
 const int BufferSize = 1024 * 1024;           // 1MB Buffer (L2 cache friendly)
 

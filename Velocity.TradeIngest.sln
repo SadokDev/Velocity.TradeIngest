@@ -4,6 +4,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Velocity.Core", "Velocity.C
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Velocity.Generator", "Velocity.Generator\Velocity.Generator.csproj", "{3CA9BDE8-6FD5-4CCC-B32A-2018BA263070}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Velocity.Analyzer", "Velocity.Analyzer\Velocity.Analyzer.csproj", "{49E9B242-D0E6-4D7D-91B5-8B82A12D7628}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -18,5 +20,9 @@ Global
 		{3CA9BDE8-6FD5-4CCC-B32A-2018BA263070}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3CA9BDE8-6FD5-4CCC-B32A-2018BA263070}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{3CA9BDE8-6FD5-4CCC-B32A-2018BA263070}.Release|Any CPU.Build.0 = Release|Any CPU
+		{49E9B242-D0E6-4D7D-91B5-8B82A12D7628}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{49E9B242-D0E6-4D7D-91B5-8B82A12D7628}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{49E9B242-D0E6-4D7D-91B5-8B82A12D7628}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{49E9B242-D0E6-4D7D-91B5-8B82A12D7628}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
